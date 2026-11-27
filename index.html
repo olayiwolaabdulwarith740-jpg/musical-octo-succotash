@@ -335,6 +335,7 @@ input[type=range]:focus{outline:2px solid var(--accent);outline-offset:3px}
   .check{min-height:44px;align-items:center}
   .check input{width:22px;height:22px;flex-basis:22px}
 }
+@media(max-width:700px){.gloss th:first-child{width:34%}.gloss td,.gloss th{white-space:normal}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 /* ---- polish and motion ---- */
 :root{--r:10px;--r-sm:8px;--r-lg:14px;
@@ -606,7 +607,7 @@ const GLOSSARY = [
   ["Realized gain or loss","The profit or loss locked in by selling, after fees."],
   ["Unrealized gain or loss","The change in value of something you still hold, compared with its cost. It can disappear before you sell."],
   ["Compound interest","Interest earned on earlier interest as well as on the original amount."],
-  ["Drawdown","The fall from a peak to a later low. A 50% fall needs a 100% gain to recover."],
+  ["Drawdown","The fall from a peak to a later low, in price or in your account value. A 50% fall needs a 100% gain to recover."],
   ["Dollar-cost averaging","Investing a fixed amount at regular intervals, so you buy more units when prices are low and fewer when they are high."],
   ["Concentration","How much of a portfolio sits in one holding. High concentration means one bad result matters more."],
   ["Net deposits","Money you have put in, minus money you have taken out."],
@@ -642,7 +643,6 @@ const GLOSSARY = [
   ["Portfolio heat","Total planned loss across open positions if all stops were hit."],
   ["Sector overlap","Owning several things that all move on the same forces. Looks diversified, is not."],
   ["Rebalancing","Bringing your allocation back to target after the market moves it."],
-  ["Drawdown","A fall in account value from its peak."],
   ["Expectancy","The average amount you expect to win or lose per trade: (win rate × avg win) − (loss rate × avg loss)."],
   ["Win rate","Winning trades ÷ closed trades. Meaningless on its own."],
   ["Profit factor","Total gains ÷ total losses. Above 1 means gross gains exceed gross losses."],
@@ -1098,6 +1098,7 @@ function simpleNav(){
     { id:"phase" + ph, label:"My phase: " + PHASES[ph].name, match: id => id.startsWith("phase") },
     { id:"journal", label:"Trade Journal" },
     { id:"portfolio", label:"Portfolio" },
+    { id:"glossary", label:"Glossary (plain meanings)" },
     { id:"legal", label:"Help and legal" },
     { id:"settings", label:"Settings and backup" }
   ];
@@ -1293,8 +1294,8 @@ function viewDashboard(){
     </div>
     <p class="hero-sub">${S.profile.name ? "Welcome back, " + esc(S.profile.name) + ". " : ""}You are in Phase ${p}: ${esc(PHASES[p].name)}. ${daysToGate !== null && daysToGate > 0 ? daysToGate + " days until this phase's gate month." : "Calendar time is not the requirement. Finishing the milestones is."}</p>
     <div class="next">
-      <div><b>Your next step</b><span>${esc(step.text)}</span></div>
-      <a class="btn primary" href="${step.href}">Open it</a>
+      <div><b>Your next step</b><span>${esc(step.text)}</span>${/brokerage/i.test(step.text) ? '<span class="small" style="display:block;margin-top:4px">You do not need an account to practise. Do this when you are ready for real money.</span>' : ""}</div>
+      <a class="btn primary" href="${step.href}">${/brokerage/i.test(step.text) ? "See the steps" : "Open it"}</a>
     </div>
     <ol class="trail ${playClass}" aria-label="Your 12-month plan">${trail}</ol>
   </section>
@@ -1319,7 +1320,7 @@ function viewDashboard(){
 
   ${dashboardPortfolio()}
 
-  ${effectiveType() === "defensive" ? dashboardGraham() : ""}
+  ${effectiveType() === "defensive" && !(S.meta.simple && !S.journal.length) ? dashboardGraham() : ""}
 
   ${m.count ? `<div class="grid g4" style="margin-bottom:16px">
     ${statBox("Net result", plText(m.totalNet), `${m.count} closed trades, after costs`, m.totalNet>0?"pos":m.totalNet<0?"neg":"")}
@@ -1333,7 +1334,7 @@ function viewDashboard(){
     <a class="btn primary" href="#journal">Add your first trade</a></div>
   </section>`}
 
-  <div class="grid g4" style="margin-bottom:16px">
+  ${S.meta.simple && !S.journal.length ? "" : `<div class="grid g4" style="margin-bottom:16px">
     ${statBox("Routine streak", streak + (streak===1?" day":" days"), streak ? "Consecutive days logged" : "Tick today's routine below to start one")}
     ${statBox("Paper orders", stats.total, stats.total ? "Target: 20, then 40" : '<a href="#phase1">Log your first simulated order</a>')}
     ${statBox("Journal entries", S.journal.length, S.journal.length ? `${m.count} closed` : '<a href="#journal">Write your first entry</a>')}
@@ -1350,9 +1351,9 @@ function viewDashboard(){
       <div class="card-head"><div><h2>Study and review days, last 12 weeks</h2><div class="sub">Routine days, notes, theses and weekly reviews. Trades are not counted: a quiet week can be a good week.</div></div></div>
       ${activityMap()}
     </section>
-  </div>
+  </div>`}
 
-  ${effectiveType() === "defensive" ? "" : dashboardGraham()}
+  ${effectiveType() === "defensive" || (S.meta.simple && !S.journal.length) ? "" : dashboardGraham()}
 
   <section class="card">
     <div class="card-head"><div><h2>Today's routine</h2>
@@ -2293,7 +2294,7 @@ function viewJournal(){
           <td class="num ${net>0?"pos":net<0?"neg":""}">${plText(net)}</td>
           <td class="num ${r>0?"pos":r<0?"neg":""}">${r===null?"n/a":(r>0?"+":"")+r.toFixed(2)+"R"}</td>
           <td>${processTag(t)}</td>
-          <td>${classOf(t) === "investment" ? '<span class="tag ok">investment</span>' : classOf(t) === "speculation" ? '<span class="tag warn">speculation</span>' : '<span class="tag">unclear</span>'}</td>
+          <td>${classOf(t) === "investment" ? '<span class="tag ok">investment</span>' : classOf(t) === "speculation" ? '<span class="tag warn">speculation</span>' : '<span class="tag">not sure</span>'}</td>
           <td class="num">${has(t.marginOfSafetyAtEntry) ? fx(num(t.marginOfSafetyAtEntry), 1) + "%" : "n/a"}</td>
           <td style="white-space:normal;max-width:240px">${t.violations?`<span class="tag danger">${esc(t.violations)}</span>`:""}${tradeFlags(t).map(x => `<span class="tag warn">${esc(x)}</span>`).join("")}${!t.violations && !tradeFlags(t).length ? "n/a" : ""}</td>
           <td style="white-space:nowrap">${(planMissing(t).length || t.status === "open" || reviewMissing(t)) ? `<button class="btn sm" data-act="jr-edit" data-id="${t.id}">Update</button> ` : ""}<button class="btn sm ghost" data-act="del-trade" data-id="${t.id}" aria-label="Delete" title="Delete">${ico("x")}</button></td>
@@ -2336,13 +2337,14 @@ function riskReadoutHTML(f){
   if (miss.length) out.push("Still needed for a complete entry: " + miss.join(", ") + ". Without them the trade is saved as Incomplete.");
   return out.map(x => "<p style=\"margin:0 0 4px\">" + x + "</p>").join("") || "<p style=\"margin:0\">Enter the entry, stop and shares to see what this trade could cost you.</p>";
 }
-let WZ = { step:0, d:{}, err:"", done:false, back:false };
+let WZ = (() => { try { const v = JSON.parse(sessionStorage.getItem("sylvia_wz")); if (v && typeof v.step === "number") return v; } catch(e){} return { step:0, d:{}, err:"", done:false, back:false }; })();
+function wzPersist(){ try { sessionStorage.setItem("sylvia_wz", JSON.stringify(WZ)); } catch(e){} }
 const WZ_STEPS = [
   { title:"What are you practising on?", help:"Type the name or ticker of any company or fund you have heard of. Nothing is bought. This is pretend money.",
     fields:[["ticker","text","Company or ticker, for example AAPL or Coca-Cola"]] },
   { title:"What price would you buy at?", help:"Look up the current price anywhere you like and type it in. This is your entry price.",
     fields:[["entry","number","Price per share, for example 25.50"]] },
-  { title:"At what price would you admit you were wrong?", help:"This is your stop price. If the price falls to it, you sell and accept a small loss instead of hoping. It must be below the price you bought at.",
+  { title:"At what price would you admit you were wrong?", help:"This is your stop price. If the price falls to it, you sell and accept a small loss instead of hoping. It must be below the price you bought at. Example: you buy at $60 and decide that $54 means you were wrong. If it falls to $54 you sell, and each share costs you $6.",
     fields:[["stop","number","Price per share, lower than your buy price"]] },
   { title:"How many shares?", help:"Start small. The box below shows what you would lose if the price hits your stop.",
     fields:[["size","number","Number of shares, for example 10"]], risk:true },
@@ -2354,8 +2356,10 @@ const WZ_STEPS = [
 function wzRisk(){
   const e = parseFloat(WZ.d.entry), st = parseFloat(WZ.d.stop), n = parseFloat(WZ.d.size), cap = num(S.phase3.heat.capital) || 500;
   if (!(e > 0 && st > 0 && n > 0)) return "Enter a number of shares to see the possible loss.";
-  const risk = Math.abs(e - st) * n, p = risk / cap;
-  return `<strong>If the price hits your stop you lose about ${money(risk)}</strong>, which is ${pct(p, 1)} of a ${money(cap, 0)} trading pot.` + (p > 0.02 ? " That is above the 2% ceiling. Try fewer shares." : " That is within the 2% ceiling.");
+  const risk = Math.abs(e - st) * n, p = risk / cap, limit = cap * 0.02;
+  const share = p > 1 ? "That is more than your whole " + money(cap, 0) + " practice pot." : "That is " + pct(p, 1) + " of your " + money(cap, 0) + " practice pot.";
+  const rule = " Sylvia's rule: risk no more than 2% of the pot (about " + money(limit, 0) + ") on one trade. " + (p > 0.02 ? "This trade is above that, so try fewer shares. It is a warning, not a block, so you can still continue." : "This trade is within that rule.");
+  return "<strong>If the price falls to your stop, you would lose about " + money(risk) + ".</strong> " + share + rule + " The real loss can be bigger if the price jumps past your stop. You can change the pot on the Phase 3 page.";
 }
 function wzCheck(i){
   const d = WZ.d, st = WZ_STEPS[i];
@@ -2368,14 +2372,15 @@ function wzCheck(i){
   return "";
 }
 function viewFirstTrade(){
-  const head = pageHeader("Guided paper trade", "Six short questions. Nothing is real. You are practising the habit of planning before you buy.");
+  wzPersist();
+  const head = pageHeader("Guided paper trade", "Six short questions, then a quick check. Nothing is real. You are practising the habit of planning before you buy.");
   if (WZ.done) return head + card("Saved", "", `<p>Your practice trade is in the journal with its stop and reason. Come back when the price moves and close it with the Update button.</p>
     <div class="inline"><a class="btn primary" href="#journal">Open the journal</a><button class="btn" data-act="wz-restart">Do another</button></div>`);
   const last = WZ_STEPS.length, i = WZ.step;
   if (i >= last){
     const d = WZ.d, risk = Math.abs(parseFloat(d.entry) - parseFloat(d.stop)) * parseFloat(d.size);
     const cls = { investment:"Investment", speculation:"Speculation", unclear:"Not sure" }[d.classification];
-    return head + card("Check your plan", "Step 7 of 7", `<table class="tbl"><tbody>
+    return head + card("Check your plan", "Last step", `<table class="tbl"><tbody>
       <tr><th>Practising on</th><td>${esc(d.ticker)}</td></tr><tr><th>Buy at</th><td>${money(parseFloat(d.entry))}</td></tr>
       <tr><th>Admit wrong at</th><td>${money(parseFloat(d.stop))}</td></tr><tr><th>Shares</th><td>${esc(d.size)}</td></tr>
       <tr><th>Possible loss</th><td>${money(risk)}</td></tr><tr><th>Why</th><td>${esc(d.rationale)}</td></tr>
@@ -2387,13 +2392,13 @@ function viewFirstTrade(){
     ? `<div class="inline" role="group" aria-label="Type of trade">${[["investment","Investment"],["speculation","Speculation"],["unclear","Not sure"]].map(([v, l]) => `<button class="btn ${WZ.d.classification === v ? "primary" : ""}" data-act="wz-class" data-v="${v}" aria-pressed="${WZ.d.classification === v}">${l}</button>`).join("")}</div>`
     : st.fields.map(([k, t, ph]) => `<div class="field"><label for="wz-${k}">${esc(ph)}</label><input id="wz-${k}" data-wz="${k}" type="${t}" ${t === "number" ? 'step="0.01" min="0" inputmode="decimal"' : ""} value="${esc(WZ.d[k] || "")}"></div>`).join("")
       + (st.risk ? `<div class="notice" id="wz-risk" role="status">${wzRisk()}</div>` : "");
-  return head + card(st.title, "Step " + (i + 1) + " of 7", `<p>${esc(st.help)}</p>${body}
+  return head + card(st.title, "Question " + (i + 1) + " of 6", `<p>${esc(st.help)}</p>${body}
     <p class="error" id="wz-err" role="alert" ${WZ.err ? "" : "hidden"} style="color:var(--danger)">${esc(WZ.err)}</p>
     <div class="inline" style="margin-top:12px">${i > 0 ? '<button class="btn" data-act="wz-back">Back</button>' : ""}<button class="btn primary" data-act="wz-next">${i === last - 1 ? "Review" : "Next"}</button></div>`);
 }
 document.addEventListener("input", e => {
   const k = e.target && e.target.dataset && e.target.dataset.wz; if (!k) return;
-  WZ.d[k] = e.target.value; WZ.err = "";
+  WZ.d[k] = e.target.value; WZ.err = ""; wzPersist();
   const r = document.getElementById("wz-risk"); if (r) r.innerHTML = wzRisk();
 });
 document.addEventListener("keydown", e => {
@@ -2429,7 +2434,7 @@ function quickTradeForm(){
         <div class="field"><label for="q-stop">Get-out price if wrong (stop price)</label><input id="q-stop" type="number" step="0.01" min="0" name="stop"></div>
         <div class="field"><label for="q-size">Shares (how many)</label><input id="q-size" type="number" step="0.0001" min="0" name="size" required></div>
         <div class="field"><label for="q-exit">Price you sold at (exit price). Blank if still open</label><input id="q-exit" type="number" step="0.01" min="0" name="exitPrice"></div>
-        <div class="field"><label for="q-class">Investment or speculation?</label><select id="q-class" name="classification"><option value="">Choose</option><option value="investment">Investment</option><option value="speculation">Speculation</option><option value="unclear">Unclear</option></select></div>
+        <div class="field"><label for="q-class">Investment or speculation?</label><select id="q-class" name="classification"><option value="">Choose</option><option value="investment">Investment</option><option value="speculation">Speculation</option><option value="unclear">Not sure</option></select></div>
       </div>
       <div class="field"><label for="q-why">Why this trade? One sentence.</label><input id="q-why" name="rationale" maxlength="200"></div>
       <div class="field"><label for="q-inv">What would prove me wrong? (a price or a fact)</label><input id="q-inv" name="invalidation" maxlength="200"></div>
@@ -2480,7 +2485,7 @@ function tradeForm(){
       <div class="notice accent" style="font-size:.85rem">Individual stocks stay capped at ${money(ex.cap, 0)} in the first year, whatever you call the position. Live speculation so far: ${money(ex.liveSpec, 0)}. Paper trades are practice and never count against the cap.</div>
       <div class="row">
         <div class="field"><label>Investment or speculation?</label>
-          <select name="classification" required><option value="">Choose…</option><option value="investment">Investment</option><option value="speculation">Speculation</option><option value="unclear">Unclear (counts as speculation)</option></select></div>
+          <select name="classification" required><option value="">Choose…</option><option value="investment">Investment</option><option value="speculation">Speculation</option><option value="unclear">Not sure</option></select></div>
         <div class="field"><label>Margin of safety at entry (%)</label><input type="number" step="any" name="marginOfSafetyAtEntry" placeholder="blank = from company analysis"></div>
         <div class="field"><label>Was this driven by price movement or by the thesis?</label>
           <select name="priceInfluencedDecision"><option value="">Select</option><option value="thesis">The thesis</option><option value="price">Price movement</option><option value="both">Both, honestly</option></select></div>
@@ -3145,8 +3150,8 @@ function viewGlossary(){
       <input id="gloss-q" value="${esc(glossaryQuery)}" placeholder="e.g. slippage, expectancy, R-multiple" data-act="gloss-search">
     </div>
     ${filtered.length ? `
-    <div class="tbl-wrap" style="margin-top:8px"><table>
-      <thead><tr><th style="width:220px">Term</th><th>Plain meaning</th></tr></thead>
+    <div class="tbl-wrap gloss" style="margin-top:8px"><table>
+      <thead><tr><th>Term</th><th>Plain meaning</th></tr></thead>
       <tbody>${filtered.map(([t,d])=>`<tr>
         <td><strong>${esc(t)}</strong></td>
         <td style="white-space:normal">${esc(d)}</td></tr>`).join("")}</tbody>
@@ -3211,12 +3216,12 @@ function viewSettings(){
       <tbody>
         ${PHASES.map(ph=>{
           const frac = phaseProgress(ph.n);
-          const passed = gatePassed(ph.n);
+          const passed = gatePassed(ph.n) && ph.n < 4;
           return `<tr>
             <td><strong>${ph.n} · ${esc(ph.name)}</strong></td>
             <td>${esc(ph.when)}</td>
             <td class="num">${(frac*100).toFixed(0)}%</td>
-            <td>${passed?'<span class="tag ok">passed</span>':'<span class="tag">open</span>'}</td>
+            <td>${passed?'<span class="tag ok">passed</span>':ph.n === 4 ? '<span class="tag">no gate</span>':'<span class="tag">open</span>'}</td>
             <td>${passed && ph.n < 4 && p.currentPhase < ph.n+1
               ? `<button class="btn sm" data-act="advance" data-phase="${ph.n+1}">Advance</button>` : ""}</td>
           </tr>`;
@@ -4602,7 +4607,7 @@ function thesisGrahamFields(){
   return `<h4>Graham review</h4>
       <div class="row">
         <div class="field"><label for="th-class">Investment or speculation?</label>
-          <select id="th-class" name="classification" required><option value="">Choose…</option><option value="investment">Investment</option><option value="speculation">Speculation</option><option value="unclear">Unclear (counts as speculation)</option></select></div>
+          <select id="th-class" name="classification" required><option value="">Choose…</option><option value="investment">Investment</option><option value="speculation">Speculation</option><option value="unclear">Not sure</option></select></div>
         <div class="field"><label for="th-gs">Does the case depend on a growth story?</label>
           <select id="th-gs" name="growthStory"><option value="no">No</option><option value="yes">Yes</option></select></div>
         <div class="field"><label for="th-ga">Growth I assume in the optimistic case, % a year</label><input id="th-ga" type="number" step="any" name="growthAssumed"></div>
@@ -6300,7 +6305,7 @@ document.addEventListener("submit", e => {
     if (!(parseFloat(q.size) > 0)) return bad("Shares must be above zero.");
     if (q.stop !== "" && !(parseFloat(q.stop) > 0)) return bad("Stop price must be above zero, or leave it blank.");
     if (q.exitPrice !== "" && !(parseFloat(q.exitPrice) > 0)) return bad("Exit price must be above zero, or leave it blank.");
-    if (!q.classification) return bad("Choose investment, speculation or unclear. If you cannot decide, choose unclear.");
+    if (!q.classification) return bad("Choose investment, speculation or not sure. If you cannot decide, choose not sure.");
     const data = { id: uid(), num: String(S.journal.length + 1), date: todayISO(), ticker: q.ticker.trim(), secType: "Stock", strategy: "", mode: "paper",
       status: q.exitPrice !== "" ? "closed" : "open", entry: q.entry, stop: q.stop, size: q.size, plannedRisk: "", rationale: q.rationale.trim(), evidence: "", target: "", exitPlan: "",
       classification: q.classification, marginOfSafetyAtEntry: "", priceInfluencedDecision: "", ideaSource: "", sector: "", satisfiesLimits: "",
